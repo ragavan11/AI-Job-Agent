@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
@@ -22,7 +22,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new ApiError(res.status, body || res.statusText);
+    let message = res.statusText;
+    try {
+      const detail = JSON.parse(body).detail;
+      if (typeof detail === "string") message = detail;
+      else if (Array.isArray(detail)) message = detail.map(d => d.msg).join(", ");
+    } catch { /* Keep the HTTP status for non-JSON responses. */ }
+    throw new ApiError(res.status, message || "Request failed");
   }
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get("content-type") || "";
@@ -128,5 +134,4 @@ export const api = {
     request(`/applications/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   applicationStats: () => request<ApplicationStats>("/applications/stats"),
 
-  resumePdfUrl: (resumeId: number) => `${API_URL}/resumes/${resumeId}/export.pdf`,
 };
