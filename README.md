@@ -1,152 +1,41 @@
-# Personal Job Agent — Phase 1
+# Personal Job Agent · Application workspace
 
-A real, working job-search assistant for one person (you): it pulls live
-postings from five sources, scores them against your profile, and
-generates tailored resumes and cover letters with AI. No mock data —
-every job you see came from a real API call.
+Find jobs, prepare a master résumé and keep track of applications from a single local dashboard. This project uses FastAPI, SQLite and Next.js. No AI key is needed to create a profile, score roles, track applications, or export a master résumé.
 
-This is **Phase 1** of a larger plan. See [ROADMAP.md](./ROADMAP.md) for
-what's here versus what comes later (wider job-source coverage, the
-application-tracker dashboard, assisted apply-automation with a required
-review step, and the rest).
+## Run
 
-## What's actually in Phase 1
+With Docker Compose installed, open a Bash terminal in this directory. Windows users can use Git Bash or WSL.
 
-- **Job aggregation** from Greenhouse, Lever, Ashby, RemoteOK, and
-  Himalayas — all public, unauthenticated, ToS-friendly APIs. No
-  scraping, no browser automation, no login.
-- **Matching engine** — deterministic skill / location / salary /
-  experience scoring, explained in `backend/app/matching.py`.
-- **AI resume tailoring** — creates a new resume tailored to a specific
-  job from your master resume. Never invents experience; only
-  reorders/rephrases what's true, and tells you what's still missing.
-- **AI cover letter generation**, grounded in your real profile.
-- **PDF / DOCX export** for both.
-- **Application tracker** — save jobs, update status, see response/success
-  rate.
-
-## What's deliberately NOT in Phase 1
-
-LinkedIn, Indeed, Naukri, Glassdoor, and Workday-based company sites
-aren't wired up yet, and there's no browser-automation "apply" engine.
-That's Phase 2/3 — both involve real tradeoffs (ToS enforcement risk on
-the big platforms, and the fact that fully-automatic submission is
-actively working against applicants right now) that are worth building
-deliberately rather than bolting on. See ROADMAP.md.
-
-## Requirements
-
-- Docker and Docker Compose (recommended), **or** Python 3.12+ and
-  Node.js 20+ if you'd rather run things directly
-- An API key for at least one of: Anthropic, OpenAI, Gemini
-
-## Setup
-
-```bash
-./scripts/setup.sh
-```
-
-This generates a shared auth token and creates `.env`, `backend/.env`,
-and `frontend/.env.local` from their `.example` files. It's safe to
-re-run — it won't overwrite files that already exist.
-
-Then:
-
-1. Open `backend/.env` and add your AI provider's API key
-   (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY` — only the
-   one matching `AI_PROVIDER` is required).
-2. Open `backend/app/tracked_companies.json` and add the companies you
-   actually want to track on Greenhouse/Lever/Ashby (see the comment in
-   that file for how to find a company's token). Greenhouse, Lever, and
-   Ashby don't have a global search API — each endpoint returns *one*
-   company's postings, so this list is what determines your coverage on
-   those three sources. RemoteOK and Himalayas are global feeds and need
-   no configuration.
-
-Then run it:
-
-```bash
+~~~sh
+bash scripts/setup.sh
 docker compose up --build
-```
+~~~
 
-- Backend: http://localhost:8000 (interactive API docs at `/docs`)
-- Frontend: http://localhost:3000
+Open [Job Agent](http://localhost:3000). Use **localhost** for the browser origin. The API runs on port 8000. The setup script creates local environment files with a shared token. Keep them out of Git. If editing manually, API_AUTH_TOKEN in the root and backend must match NEXT_PUBLIC_API_TOKEN in the frontend. Rebuild the frontend when changing it.
 
-First run: open the frontend, fill in your profile (this is what every
-score and every generated document is based on), then click **Refresh
-jobs**. After that, it refreshes itself automatically every
-`AUTO_REFRESH_MINUTES` (default 60).
+## First application
 
-### Running without Docker
+1. Fill in **Profile** with contact details, skills, location, education, experience and projects.
+2. Open **Documents**, write a professional summary and save a master résumé. Preview it and download PDF or DOCX. Saving a changed master preserves the previous version. Contact details use the current profile at download time.
+3. Open **Tracker** and paste a posting URL with the company, job title and skills. The app stores your reference without fetching that page. Pasting the same URL again reuses it.
+4. Or select **Refresh jobs** in Matches. Greenhouse, Lever and Ashby use the employers in backend/app/tracked_companies.json. RemoteOK and Himalayas supply feeds. Match scores use skills, location, salary and experience. Search and company preferences apply to the top 100 ranked results. Manual entries are scored when added.
+5. In Tracker, open a role to add notes, select the relevant documents and set a follow-up date. Choose **Applied** after you submit on the employer's site. No submissions, messages or emails are sent by Job Agent.
+6. Follow-ups appear on the dashboard by local calendar day, excluding rejected and withdrawn roles. Optional desktop alerts require browser permission and an open dashboard. Preferences and alert settings are saved in that browser.
 
-```bash
-# backend
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+## Interpreting outcomes
 
-# frontend, in a second terminal
-cd frontend
-npm install
-npm run dev
-```
+The six-week chart groups first recorded applications by Monday (UTC) and shows their current outcomes. Interviewing, offers and rejections count as responses. The offer rate is the number of offers divided by applications sent. Saved and withdrawn items are excluded from both rates. A missing application date on a legacy record stays out of the weekly chart until a submitted stage is saved.
 
-## Verifying it on your machine
+## Optional AI drafts
 
-I built and tested everything I could from this sandbox — but this
-sandbox's network allowlist doesn't include job-board APIs or Google
-Fonts, so two things are worth checking on your first real run:
+Set AI_PROVIDER and the matching provider key in backend/.env, then restart the API. Use **Tailor resume** or **Cover letter** on a job. Those requests share relevant profile and job text with the configured provider. Review all facts before sharing any draft. Tailored résumés and cover letters appear in Documents with authenticated download buttons. A keyword score measures text overlap only.
 
-- **`docker compose up --build` completes and both health checks pass**
-  (`curl localhost:8000/health`). The backend's own test suite
-  (`cd backend && pytest`) passes 22/22 here, including mocked tests of
-  every job-source parser against each API's documented response shape
-  — but "documented shape" and "what the API actually returns today"
-  can drift. If a source comes back empty after a refresh, check the
-  backend logs — a schema mismatch will show up there as a specific
-  per-source error rather than crashing the whole refresh.
-- **The Google Fonts `<link>` in `frontend/app/layout.tsx`** needs
-  normal internet access in the browser (it does, unlike this sandbox).
-  If you're running somewhere offline, delete that `<link>` tag and the
-  Tailwind font stack falls back to system fonts automatically.
+## Local development and verification
 
-## Security notes
+Use Python 3.12 and Node 20+. Run the setup script first. From backend, use a virtual environment and run **pip install -r requirements.txt**, then **python -m uvicorn app.main:app --reload**. From frontend run **npm ci** and **npm run dev**.
 
-- The API requires a bearer token (`API_AUTH_TOKEN`) on every request —
-  generated by the setup script, checked with a constant-time
-  comparison. There's no multi-user login by design (see below), but an
-  unauthenticated local API is still worth locking down.
-- `.env` files are gitignored. Nothing sensitive is hardcoded anywhere
-  in the source.
-- AI provider keys never leave your machine except to call that
-  provider's own API.
+- Run **python -m pytest -q** from backend. Tests use isolated databases and mock AI responses.
+- From frontend run **npm run build**. The browser check in the repository root expects an empty test database, a test token and locally running servers. It creates test data and belongs in CI.
+- SQLite creates the follow_ups table on startup. Existing application rows remain intact. Back up the volume before upgrading. For an existing PostgreSQL installation, add the manual enum value to the jobsource type before using manual entry.
 
-## Why this stack is lighter than the original spec
-
-Postgres, Redis, Celery, and full OAuth/JWT/role-based access are built
-for a multi-user SaaS product. This runs on one machine for one person,
-so it uses SQLite, an in-process scheduler (APScheduler), and a single
-shared-secret token instead. Same functionality, far fewer moving parts
-to run and debug. `DATABASE_URL` in `backend/.env` is a one-line change
-to point at Postgres instead if you ever do need it.
-
-## Project structure
-
-```
-backend/
-  app/
-    job_sources/     # one client per source + the aggregator
-    ai_engine/        # provider-agnostic LLM interface + resume/cover-letter logic
-    routers/          # FastAPI route handlers
-    matching.py        # deterministic scoring engine
-    models.py / schemas.py / database.py / config.py / auth.py
-    pdf_export.py / docx_export.py
-  tests/               # 22 tests: matching logic, source parsing, API integration
-frontend/
-  app/                 # dashboard + profile pages (Next.js App Router)
-  components/          # JobCard, ScoreBars, SummaryStrip
-  lib/api.ts           # typed API client
-scripts/setup.sh        # one-command env setup
-docker-compose.yml
-```
+This is a single-person app. Docker ports bind to loopback. The shared local API token is embedded in browser code. Keep the frontend and API private and do not deploy them on a public host. See ROADMAP.md for future work.
