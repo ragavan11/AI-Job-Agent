@@ -7,6 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.database import get_db, init_db
+from app import workspace
+from app.ai_engine.base import MissingAPIKeyError
+from fastapi.responses import JSONResponse
 from app.routers import applications, cover_letters, jobs, profile, resumes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -30,8 +33,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Personal Job Agent",
-    description="Phase 1: profile, real job aggregation, matching, AI resume/cover-letter generation.",
-    version="0.1.0",
+    description="Job matching, applications, follow-ups and document management.",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -43,6 +46,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.exception_handler(MissingAPIKeyError)
+async def missing_provider(request, exc):
+    return JSONResponse(status_code=503, content={"detail": "Configure an AI provider key in backend/.env and restart to generate drafts."})
+
+
+app.include_router(workspace.router)
 app.include_router(profile.router)
 app.include_router(jobs.router)
 app.include_router(resumes.router)

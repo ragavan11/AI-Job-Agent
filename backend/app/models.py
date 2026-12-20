@@ -31,6 +31,7 @@ def utcnow() -> datetime:
 
 
 class JobSource(str, enum.Enum):
+    manual = "manual"
     greenhouse = "greenhouse"
     lever = "lever"
     ashby = "ashby"
@@ -186,3 +187,10 @@ class Application(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
     job: Mapped["Job"] = relationship(back_populates="applications")
+
+
+class FollowUp(Base):
+    """New table so existing SQLite profiles need no column migration."""
+    __tablename__ = "follow_ups"
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), primary_key=True)
+    due: Mapped[str] = mapped_column(String(10))  # local calendar day
