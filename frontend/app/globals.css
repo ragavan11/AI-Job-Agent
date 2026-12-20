@@ -11,3 +11,19 @@ body {
   background-color: #1F6F78;
   color: white;
 }
+
+@layer components {
+  .agent .panel { @apply min-w-0 rounded-2xl border border-border bg-white p-4 text-sm shadow-sm sm:p-5; overflow-wrap: anywhere; }
+  .agent h2 { @apply font-display text-lg font-semibold; }
+  .agent .panel p { @apply my-2 leading-relaxed text-muted; }
+  .agent summary { @apply cursor-pointer font-semibold; }
+  .agent .control { @apply block w-full min-w-0 rounded-lg border border-border bg-white px-3 py-2.5 text-sm; }
+  .agent .primary, .agent .soft { @apply inline-block rounded-lg px-3 py-2 text-sm font-semibold; }
+  .agent .primary { @apply bg-accent text-white hover:opacity-90; }
+  .agent .soft, .agent .tag { @apply bg-accent-soft text-accent; }
+  .agent .tag { @apply m-1 inline-block rounded-full px-2 py-1 text-xs capitalize; }
+  .agent .due { @apply bg-amber-100 text-amber-900; }
+  .agent .panel a { @apply font-semibold text-accent underline; }
+  .agent :disabled { @apply cursor-default opacity-60; }
+  .agent :focus-visible { outline: 2px solid #1f6f78; outline-offset: 3px; }
+}
