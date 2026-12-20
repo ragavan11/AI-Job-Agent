@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, type ProfileOut } from "@/lib/api";
 
-type FormState = {
+type FormState = Pick<ProfileOut, "projects" | "work_history" | "education"> & {
+  certificates: string;
   full_name: string;
   email: string;
   phone: string;
@@ -22,6 +23,7 @@ type FormState = {
 };
 
 const EMPTY: FormState = {
+  education: [], projects: [], work_history: [], certificates: "",
   full_name: "", email: "", phone: "", linkedin_url: "", github_url: "", portfolio_url: "",
   location: "", skills: "", experience_years: "0", preferred_locations: "",
   remote_ok: true, min_salary: "", work_authorization: "", notice_period_days: "",
@@ -29,6 +31,7 @@ const EMPTY: FormState = {
 
 function toForm(p: ProfileOut): FormState {
   return {
+    education: p.education, projects: p.projects, work_history: p.work_history, certificates: p.certificates.join(", "),
     full_name: p.full_name, email: p.email, phone: p.phone || "",
     linkedin_url: p.linkedin_url || "", github_url: p.github_url || "", portfolio_url: p.portfolio_url || "",
     location: p.location || "", skills: p.skills.join(", "), experience_years: String(p.experience_years),
@@ -41,6 +44,7 @@ function toForm(p: ProfileOut): FormState {
 export default function ProfilePage() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -50,6 +54,7 @@ export default function ProfilePage() {
       .then((p) => setForm(toForm(p)))
       .catch((e) => {
         if (!(e instanceof ApiError && e.status === 404)) {
+          setFailed(true);
           setMessage(e instanceof Error ? e.message : "Failed to load profile.");
         }
       })
@@ -80,12 +85,12 @@ export default function ProfilePage() {
         min_salary: form.min_salary ? Number(form.min_salary) : null,
         work_authorization: form.work_authorization || null,
         notice_period_days: form.notice_period_days ? Number(form.notice_period_days) : null,
-        education: [],
-        certificates: [],
-        projects: [],
-        work_history: [],
+        education: form.education,
+        certificates: form.certificates.split(",").map(s=>s.trim()).filter(Boolean),
+        projects: form.projects,
+        work_history: form.work_history,
       });
-      setMessage("Saved.");
+      setMessage("Saved. In Documents, save a new master to include these changes.");
     } catch (e) {
       setMessage(e instanceof Error ? `Failed to save: ${e.message}` : "Failed to save.");
     } finally {
@@ -93,6 +98,7 @@ export default function ProfilePage() {
     }
   }
 
+  if (failed) return <main className="p-8">{message} <a href="/profile">Retry</a></main>;
   if (loading) return <main className="mx-auto max-w-2xl px-6 py-10 text-sm text-muted">Loading…</main>;
 
   return (
@@ -129,6 +135,18 @@ export default function ProfilePage() {
             <input value={form.github_url} onChange={(e) => set("github_url", e.target.value)} className={inputCls} />
           </Field>
         </div>
+        <Field label="Portfolio URL">
+          <input value={form.portfolio_url} onChange={e=>set("portfolio_url",e.target.value)} className={inputCls} />
+        </Field>
+        <Field label="Certificates (comma-separated)">
+          <input value={form.certificates} onChange={e=>set("certificates",e.target.value)} className={inputCls} />
+        </Field>
+        <Entries title="Education" items={form.education} empty={{school:"",degree:"",year:""}}
+          onChange={items=>set("education",items)} />
+        <Entries title="Experience" items={form.work_history} empty={{company:"",title:"",start:"",end:"Present",bullets:[]}}
+          onChange={items=>set("work_history",items)} />
+        <Entries title="Projects" items={form.projects} empty={{name:"",description:"",tech:[]}}
+          onChange={items=>set("projects",items)} />
         <Field label="Skills (comma-separated)">
           <input value={form.skills} onChange={(e) => set("skills", e.target.value)} className={inputCls} placeholder="Python, SQL, Machine Learning, Pandas" />
         </Field>
@@ -179,4 +197,28 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </label>
   );
+}
+
+function Entries<T extends Record<string, string | string[]>>({title, items, empty, onChange}:{
+  title:string; items:T[]; empty:T; onChange:(items:T[])=>void;
+}) {
+  return <fieldset className="rounded-xl border border-border p-4">
+    <legend className="px-2 font-semibold">{title}</legend>
+    {items.map((row,i)=><div className="mb-4 grid gap-3 border-b border-border pb-3 sm:grid-cols-2" key={i}>
+      {Object.keys(empty).map(key=>{
+        const multiple = Array.isArray(empty[key]);
+        const value = row[key];
+        const change = (s:string)=>onChange(items.map((t,j)=>j===i?{...t,[key]:multiple?s.split("\n"):s}:t));
+        return <Field key={key} label={key+(multiple?" (one per line)":"")}>
+          {multiple || key==="description" ?
+            <textarea rows={3} className={inputCls} value={Array.isArray(value)?value.join("\n"):value}
+              onChange={e=>change(e.target.value)} /> :
+            <input required className={inputCls} value={value} onChange={e=>change(e.target.value)} />}
+        </Field>;
+      })}
+      <button type="button" className="text-left text-sm text-bad"
+        onClick={()=>onChange(items.filter((_,j)=>j!==i))}>Remove entry</button>
+    </div>)}
+    <button type="button" className="text-sm font-semibold text-accent" onClick={()=>onChange([...items,{...empty}])}>+ Add entry</button>
+  </fieldset>;
 }
