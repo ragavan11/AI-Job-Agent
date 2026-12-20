@@ -1,11 +1,12 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from pydantic import Field
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth import require_auth
 from app.database import get_db
-from app.models import Application, ApplicationStatus, Job
+from app.models import Application, ApplicationStatus, Job, FollowUp, Resume, CoverLetter
 from app.schemas import ApplicationOut, ApplicationUpdate
 
 router = APIRouter(prefix="/applications", tags=["applications"], dependencies=[Depends(require_auth)])
@@ -40,14 +41,39 @@ def list_applications(db: Session = Depends(get_db)):
     )
 
 
+class TrackerUpdate(ApplicationUpdate):
+    follow_up: date | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
 @router.patch("/{application_id}", response_model=ApplicationOut)
-def update_application(application_id: int, payload: ApplicationUpdate, db: Session = Depends(get_db)):
+def update_application(application_id: int, payload: TrackerUpdate, db: Session = Depends(get_db)):
     application = db.get(Application, application_id)
-    if not application:
+    if not application or application.profile_id != PROFILE_ID:
         raise HTTPException(404, "Application not found")
 
     updates = payload.model_dump(exclude_unset=True)
-    if updates.get("status") == ApplicationStatus.applied and application.applied_at is None:
+    if "status" in updates and updates["status"] is None:
+        raise HTTPException(422, "A status is required.")
+    for key, model in (("resume_id", Resume), ("cover_letter_id", CoverLetter)):
+        if updates.get(key) is None:
+            continue
+        doc = db.get(model, updates[key])
+        if not doc or doc.profile_id != PROFILE_ID:
+            raise HTTPException(422, "Document unavailable.")
+        linked = doc.job_id if model is CoverLetter else doc.tailored_for_job_id
+        if linked is not None and linked != application.job_id:
+            raise HTTPException(422, "Select a document for this job.")
+    if "follow_up" in updates:
+        day = updates.pop("follow_up")
+        existing = db.get(FollowUp, application.id)
+        if day:
+            db.merge(FollowUp(application_id=application.id, due=day.isoformat()))
+        elif existing:
+            db.delete(existing)
+        application.updated_at = datetime.now(timezone.utc)
+    if updates.get("status") in (ApplicationStatus.applied, ApplicationStatus.interviewing,
+                                ApplicationStatus.offer, ApplicationStatus.rejected) and application.applied_at is None:
         application.applied_at = datetime.now(timezone.utc)
     for key, value in updates.items():
         setattr(application, key, value)

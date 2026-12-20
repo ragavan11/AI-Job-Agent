@@ -24,7 +24,7 @@ def list_resumes(db: Session = Depends(get_db)):
 @router.get("/{resume_id}", response_model=ResumeOut)
 def get_resume(resume_id: int, db: Session = Depends(get_db)):
     resume = db.get(Resume, resume_id)
-    if not resume:
+    if not resume or resume.profile_id != PROFILE_ID:
         raise HTTPException(404, "Resume not found")
     return resume
 
@@ -44,7 +44,7 @@ async def tailor(
     base_resume = db.get(Resume, payload.base_resume_id) if payload.base_resume_id else (
         db.query(Resume).filter(Resume.profile_id == PROFILE_ID, Resume.is_master.is_(True)).first()
     )
-    if not base_resume:
+    if not base_resume or base_resume.profile_id != PROFILE_ID:
         raise HTTPException(400, "No base resume found — create a master resume first")
 
     job = db.get(Job, payload.job_id)
@@ -78,10 +78,10 @@ async def tailor(
 def export_pdf(resume_id: int, db: Session = Depends(get_db)):
     resume = db.get(Resume, resume_id)
     profile = db.get(Profile, PROFILE_ID)
-    if not resume or not profile:
+    if not resume or resume.profile_id != PROFILE_ID or not profile:
         raise HTTPException(404, "Resume or profile not found")
     pdf_bytes = resume_to_pdf(profile, resume)
-    filename = f"{profile.full_name.replace(' ', '_')}_resume.pdf"
+    filename = f"resume_{resume_id}.pdf"
     return Response(
         content=pdf_bytes, media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -92,10 +92,10 @@ def export_pdf(resume_id: int, db: Session = Depends(get_db)):
 def export_docx(resume_id: int, db: Session = Depends(get_db)):
     resume = db.get(Resume, resume_id)
     profile = db.get(Profile, PROFILE_ID)
-    if not resume or not profile:
+    if not resume or resume.profile_id != PROFILE_ID or not profile:
         raise HTTPException(404, "Resume or profile not found")
     docx_bytes = resume_to_docx(profile, resume)
-    filename = f"{profile.full_name.replace(' ', '_')}_resume.docx"
+    filename = f"resume_{resume_id}.docx"
     return Response(
         content=docx_bytes, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},

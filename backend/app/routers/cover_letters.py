@@ -40,7 +40,7 @@ async def generate(
 @router.get("/{letter_id}", response_model=CoverLetterOut)
 def get_letter(letter_id: int, db: Session = Depends(get_db)):
     letter = db.get(CoverLetter, letter_id)
-    if not letter:
+    if not letter or letter.profile_id != PROFILE_ID:
         raise HTTPException(404, "Cover letter not found")
     return letter
 
@@ -48,12 +48,12 @@ def get_letter(letter_id: int, db: Session = Depends(get_db)):
 @router.get("/{letter_id}/export.pdf")
 def export_pdf(letter_id: int, db: Session = Depends(get_db)):
     letter = db.get(CoverLetter, letter_id)
-    if not letter:
+    if not letter or letter.profile_id != PROFILE_ID:
         raise HTTPException(404, "Cover letter not found")
     profile = db.get(Profile, PROFILE_ID)
     job = db.get(Job, letter.job_id)
     pdf_bytes = cover_letter_to_pdf(profile, job.company if job else "", letter.content)
-    filename = f"cover_letter_{job.company.replace(' ', '_') if job else letter_id}.pdf"
+    filename = f"cover_letter_{letter_id}.pdf"
     return Response(
         content=pdf_bytes, media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
