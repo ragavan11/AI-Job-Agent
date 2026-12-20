@@ -4,7 +4,7 @@ Find jobs, prepare a master résumé and keep track of applications from a singl
 
 ## Run
 
-With Docker Compose installed, open a Bash terminal in this directory. Windows users can use Git Bash or WSL.
+Install Python 3.10+ and Docker Compose. Windows PowerShell users can run **py -3 scripts/setup.py** in place of the Bash command. See [Installation](INSTALLATION.md) for Windows setup and recovery.
 
 ~~~sh
 bash scripts/setup.sh
@@ -39,3 +39,5 @@ Use Python 3.12 and Node 20+. Run the setup script first. From backend, use a vi
 - SQLite creates the follow_ups table on startup. Existing application rows remain intact. Back up the volume before upgrading. For an existing PostgreSQL installation, add the manual enum value to the jobsource type before using manual entry.
 
 This is a single-person app. Docker ports bind to loopback. The shared local API token is embedded in browser code. Keep the frontend and API private and do not deploy them on a public host. See ROADMAP.md for future work.
+
+[Architecture](ARCHITECTURE.md) · [Demo](DEMO.md) · [Checks](TEST_RESULTS.md) · [Changes](CHANGELOG.md)
