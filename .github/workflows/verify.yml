@@ -1,0 +1,38 @@
+name: Verify Job Agent
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Backend and API tests
+        run: |
+          pip install -r backend/requirements.txt playwright
+          cd backend
+          python -m pytest -q
+      - name: Production build
+        run: |
+          bash scripts/setup.sh
+          cd frontend
+          npm ci
+          npm run build
+      - name: Browser workflow
+        run: |
+          (cd backend && ENABLE_SCHEDULER=false python -m uvicorn app.main:app) &
+          (cd frontend && npm start) &
+          curl --retry 15 --retry-delay 1 --retry-connrefused -fsS http://localhost:8000/health
+          curl --retry 15 --retry-delay 1 --retry-connrefused -fsS http://localhost:3000/ -o /dev/null
+          python browser_check.py
